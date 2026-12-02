@@ -70,7 +70,81 @@ namespace RedSharp.Mvvm.Tests.Entities
             Assert.That(count, Is.EqualTo(1));
         }
 
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        public void CompareAndSetValueWithPrecision_SetSameSpecialDoubleValueTwice_PropertyChangedInvokedOnce(double value)
+        {
+            // Arrange
+            var viewModel = new TestClass();
+            var count = 0;
+
+            // Act
+            viewModel.PropertyChanged += (sender, arguments) => count++;
+            viewModel.Double = value;
+            viewModel.Double = value;
+
+            // Assert
+            Assert.That(count, Is.EqualTo(1));
+        }
+
+        [TestCase(double.NaN, 1.0d)]
+        [TestCase(1.0d, double.NaN)]
+        [TestCase(double.PositiveInfinity, double.NegativeInfinity)]
+        [TestCase(double.PositiveInfinity, 1.0d)]
+        public void CompareAndSetValueWithPrecision_ChangeSpecialDoubleValue_PropertyChangedInvokedOnce(double initial, double changed)
+        {
+            // Arrange
+            var viewModel = new TestClass();
+            var count = 0;
+
+            // Act
+            viewModel.Double = initial;
+            viewModel.PropertyChanged += (sender, arguments) => count++;
+            viewModel.Double = changed;
+
+            // Assert
+            Assert.That(count, Is.EqualTo(1));
+        }
+
         //=======================================================================================================//
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void CompareAndSetValueWithPrecision_SetSameSpecialFloatValueTwice_PropertyChangedInvokedOnce(float value)
+        {
+            // Arrange
+            var viewModel = new TestClass();
+            var count = 0;
+
+            // Act
+            viewModel.PropertyChanged += (sender, arguments) => count++;
+            viewModel.Float = value;
+            viewModel.Float = value;
+
+            // Assert
+            Assert.That(count, Is.EqualTo(1));
+        }
+
+        [TestCase(float.NaN, 1.0f)]
+        [TestCase(1.0f, float.NaN)]
+        [TestCase(float.PositiveInfinity, float.NegativeInfinity)]
+        [TestCase(float.PositiveInfinity, 1.0f)]
+        public void CompareAndSetValueWithPrecision_ChangeSpecialFloatValue_PropertyChangedInvokedOnce(float initial, float changed)
+        {
+            // Arrange
+            var viewModel = new TestClass();
+            var count = 0;
+
+            // Act
+            viewModel.Float = initial;
+            viewModel.PropertyChanged += (sender, arguments) => count++;
+            viewModel.Float = changed;
+
+            // Assert
+            Assert.That(count, Is.EqualTo(1));
+        }
 
         [Test]
         public void CompareAndSetValueWithPrecision_ChangeFloatValueWithPrecisionRange_PropertyChangingInvokedOnce()

@@ -36,7 +36,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             });
 
             // Act
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             // Assert
             Assert.That(command.CanExecute(0), Is.True);
@@ -56,7 +56,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             }, number => false);
 
             // Act
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             // Assert
             Assert.That(command.CanExecute(0), Is.False);
@@ -71,7 +71,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             // Act
             // Assert
-            Assert.DoesNotThrow(() => command.Execute(0));
+            Assert.DoesNotThrow(() => command.ExecuteAsync(0).Wait());
         }
 
         //=======================================================================================================//
@@ -90,7 +90,7 @@ namespace RedSharp.Mvvm.Tests.Commands
                     isRunningChanged = true;
             };
 
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.False);
@@ -119,7 +119,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             command.PropertyChanged += @delegate;
 
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.True);
@@ -162,7 +162,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             initialValue = command.Progress;
 
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             finalValue = command.Progress;
 
@@ -188,7 +188,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             }, number => number < 100);
 
             // Act
-            command.Execute(0);
+            command.ExecuteAsync(0).Wait();
 
             // Assert
             Assert.That(command.CanExecute(0), Is.True);
@@ -208,7 +208,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             }, number => number < 100);
 
             // Act
-            command.Execute(200);
+            command.ExecuteAsync(200).Wait();
 
             // Assert
             Assert.That(command.CanExecute(200), Is.False);

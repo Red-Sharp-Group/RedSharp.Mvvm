@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RedSharp.Mvvm.Components\RedSharp.Mvvm.Components.csproj" />
     <ProjectReference Include="..\RedSharp.Mvvm\RedSharp.Mvvm.csproj" />
   </ItemGroup>
 

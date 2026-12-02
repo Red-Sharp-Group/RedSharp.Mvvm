@@ -43,6 +43,9 @@ namespace RedSharp.Mvvm.Components
                 IsChanged = true;
         }
 
+        void IObservableComponent.OwnerPropertyChanging<TValue>(TValue value, string propertyName)
+        { }
+
         void IObservableComponent.OwnerPropertyChanged<TValue>(TValue value, string propertyName)
         {
             ReportChange(propertyName);

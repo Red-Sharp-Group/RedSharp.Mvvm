@@ -28,26 +28,27 @@ namespace RedSharp.Mvvm.Commands
         /// <inheritdoc cref="ICommand.CanExecute"/>
         public bool CanExecute()
         {
+            if (IsExecuting)
+                return false;
+
             if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke();
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke();
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
         }
 
         /// <summary>
         /// <inheritdoc cref="ICommand.Execute"/>
-        /// <br/> During execution <see cref="IsRunning"/> property will be set true.
-        /// <br/> This method will wait until execution is done, the explicit implementation of the <see cref="ICommand.Execute"/> will not.
-        /// </summary>
-        /// <remarks>
-        /// Performs execution in try catch statement.
-        /// <br/>The execution will not be performed in case <see cref="CanExecute"/> returns false
-        /// </remarks>
-        public void Execute() => ExecuteAsync().Wait();
-
-        /// <summary>
-        /// <inheritdoc cref="ICommand.Execute"/>
-        /// <br/> During execution <see cref="IsRunning"/> property will be set true.
+        /// <br/> <see cref="IsRunning"/> property will be set true if the execution takes longer than <see cref="AsyncCommandBase.AcceptableDelayTime"/>.
         /// <br/> This method is awaitable, the explicit implementation of the <see cref="ICommand.Execute"/> is not.
         /// </summary>
         /// <remarks>
@@ -59,24 +60,19 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute())
                 return;
 
+            BeginExecution();
+
             try
             {
-                var task = _execute.Invoke();
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke());
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
             finally
             {
-                IsRunning = false;
+                EndExecution();
             }
         }
 
@@ -112,28 +108,27 @@ namespace RedSharp.Mvvm.Commands
         /// </remarks>
         public bool CanExecute(TArgument argument)
         {
+            if (IsExecuting)
+                return false;
+
             if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke(argument);
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke(argument);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
         }
 
         /// <summary>
         /// <inheritdoc cref="ICommand.Execute"/>
-        /// <br/> During execution <see cref="IsRunning"/> property will be set true.
-        /// <br/> This method will wait until execution is done, the explicit implementation of the <see cref="ICommand.Execute"/> will not.
-        /// </summary>
-        /// <remarks>
-        /// Performs execution in try catch statement.
-        /// <br/>The execution will not be performed in case <see cref="CanExecute"/> returns false
-        /// <br/>The explicit implementation of the <inheritdoc cref="ICommand.Execute"/> will not be executed 
-        /// if the given object is not match the <typeparamref name="TArgument"/> type
-        /// </remarks>
-        public void Execute(TArgument argument) => ExecuteAsync(argument).Wait();
-
-        /// <summary>
-        /// <inheritdoc cref="ICommand.Execute"/>
-        /// <br/> During execution <see cref="IsRunning"/> property will be set true.
+        /// <br/> <see cref="IsRunning"/> property will be set true if the execution takes longer than <see cref="AsyncCommandBase.AcceptableDelayTime"/>.
         /// <br/> This method is awaitable, the explicit implementation of the <see cref="ICommand.Execute"/> is not.
         /// </summary>
         /// <remarks>
@@ -147,39 +142,31 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute(argument))
                 return;
 
+            BeginExecution();
+
             try
             {
-                var task = _execute.Invoke(argument);
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke(argument));
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
             finally
             {
-                IsRunning = false;
+                EndExecution();
             }
         }
 
         bool ICommand.CanExecute(object parameter)
         {
-            if (parameter is TArgument)
-                return CanExecute((TArgument)parameter);
-            else
-                return false;
+            return TryCastParameter(parameter, out TArgument argument) && CanExecute(argument);
         }
 
         void ICommand.Execute(object parameter)
         {
-            if (parameter is TArgument)
-                ExecuteAsync((TArgument)parameter);
+            if (TryCastParameter(parameter, out TArgument argument))
+                ExecuteAsync(argument);
         }
     }
 }

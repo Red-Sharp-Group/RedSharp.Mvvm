@@ -32,14 +32,23 @@ namespace RedSharp.Mvvm.Commands
         /// <inheritdoc cref="AsyncCommand.CanExecute"/>
         public bool CanExecute()
         {
-            if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke();
-        }
+            if (IsExecuting)
+                return false;
 
-        /// <inheritdoc cref="AsyncCommand.Execute"/>
-        public void Execute() => ExecuteAsync().Wait();
+            if (_canExecute == null)
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke();
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
+        }
 
         /// <inheritdoc cref="AsyncCommand.ExecuteAsync"/>
         public async Task ExecuteAsync()
@@ -47,27 +56,30 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute())
                 return;
 
+            BeginExecution();
+
+            var token = InitializeCancelCommand();
+
             try
             {
-                var task = _execute.Invoke(InitializeProgressHandler(), InitializeCancelCommand());
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke(InitializeProgressHandler(), token));
             }
-            catch
+            catch (OperationCanceledException exception)
             {
-                /*usually the application ends without try catch*/
+                // regular cancellation by the user is not an error
+                if (!token.IsCancellationRequested)
+                    TraceException(exception);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
             }
             finally
             {
                 ResetCancelCommand();
                 ResetProgressValue();
 
-                IsRunning = false;
+                EndExecution();
             }
         }
 
@@ -106,14 +118,23 @@ namespace RedSharp.Mvvm.Commands
         /// <inheritdoc cref="AsyncCommand{TArgument}.CanExecute(TArgument)"/>
         public bool CanExecute(TArgument argument)
         {
-            if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke(argument);
-        }
+            if (IsExecuting)
+                return false;
 
-        /// <inheritdoc cref="AsyncCommand{TArgument}.Execute(TArgument)"/>
-        public void Execute(TArgument argument) => ExecuteAsync(argument).Wait();
+            if (_canExecute == null)
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke(argument);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
+        }
 
         /// <inheritdoc cref="AsyncCommand{TArgument}.ExecuteAsync(TArgument)"/>
         public async Task ExecuteAsync(TArgument argument)
@@ -121,42 +142,42 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute(argument))
                 return;
 
+            BeginExecution();
+
+            var token = InitializeCancelCommand();
+
             try
             {
-                var task = _execute.Invoke(argument, InitializeProgressHandler(), InitializeCancelCommand());
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke(argument, InitializeProgressHandler(), token));
             }
-            catch
+            catch (OperationCanceledException exception)
             {
-                /*usually the application ends without try catch*/
+                // regular cancellation by the user is not an error
+                if (!token.IsCancellationRequested)
+                    TraceException(exception);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
             }
             finally
             {
                 ResetCancelCommand();
                 ResetProgressValue();
 
-                IsRunning = false;
+                EndExecution();
             }
         }
 
         bool ICommand.CanExecute(object parameter)
         {
-            if (parameter is TArgument)
-                return CanExecute((TArgument)parameter);
-            else
-                return false;
+            return TryCastParameter(parameter, out TArgument argument) && CanExecute(argument);
         }
 
         void ICommand.Execute(object parameter)
         {
-            if (parameter is TArgument)
-                ExecuteAsync((TArgument)parameter);
+            if (TryCastParameter(parameter, out TArgument argument))
+                ExecuteAsync(argument);
         }
 
         protected override double CorrectProgressValue(double input)

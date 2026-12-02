@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
 
 namespace RedSharp.Mvvm.Abstracts
 {
@@ -21,7 +22,12 @@ namespace RedSharp.Mvvm.Abstracts
 
         private TParameter _progress;
 
-        private Progress<TParameter> _progressHandler;
+        // Progress<T>.Report posts the value into the captured synchronization context, so, theoretically, a report
+        // can be processed after ResetProgressValue (the execution is finished) or even during the next execution.
+        // Every execution and every reset increments the version, the progress handler applies a report
+        // only if its own version is still the current one, so late reports are ignored.
+        // Increments are not atomic intentionally: executions are not concurrent (see AsyncCommandBase.IsExecuting).
+        private int _executionVersion;
 
         /// <summary>
         /// Current progress of command execution
@@ -45,21 +51,33 @@ namespace RedSharp.Mvvm.Abstracts
         }
 
         /// <summary>
-        /// Lazy <see cref="IProgress{TParameter}"/> object initializer
+        /// Creates a new <see cref="IProgress{TParameter}"/> object for the current execution
         /// </summary>
+        /// <remarks>
+        /// <see cref="Progress{T}"/> posts reports into the captured synchronization context,
+        /// so they can arrive after the execution is finished.
+        /// <br/>Every execution gets its own handler, reports of the finished executions are ignored.
+        /// </remarks>
         protected IProgress<TParameter> InitializeProgressHandler()
         {
-            if (_progressHandler == null)
-                _progressHandler = new Progress<TParameter>(value => Progress = value);
+            _executionVersion++;
 
-            return _progressHandler;
+            var version = _executionVersion;
+
+            return new Progress<TParameter>(value =>
+            {
+                if (version == Volatile.Read(ref _executionVersion))
+                    Progress = value;
+            });
         }
 
         /// <summary>
-        /// Sets <see cref="Progress"/> to default
+        /// Sets <see cref="Progress"/> to default, all pending reports of the current execution will be ignored
         /// </summary>
         protected void ResetProgressValue()
         {
+            _executionVersion++;
+
             Progress = GetDefaultProgressValue();
         }
 

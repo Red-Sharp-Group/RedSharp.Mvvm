@@ -3,13 +3,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
-using RedSharp.General.Collections.Abstracts;
-using RedSharp.General.Collections.Interfaces;
 using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Bindings.Interfaces;
+using RedSharp.Mvvm.Collections.Abstracts;
+using RedSharp.Mvvm.Collections.Interfaces;
 
 namespace RedSharp.Mvvm.Bindings.Utils
 {
+    /*
     /// <summary>
     /// Special version of the observable collection, that wraps binding expression
     /// </summary>
@@ -117,4 +118,5 @@ namespace RedSharp.Mvvm.Bindings.Utils
             RaiseClearing();
         }
     }
+    */
 }

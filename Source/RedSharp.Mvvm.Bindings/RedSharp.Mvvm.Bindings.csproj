@@ -18,12 +18,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RedSharp.Mvvm.Collections\RedSharp.Mvvm.Collections.csproj" />
+    <ProjectReference Include="..\RedSharp.Mvvm.Components\RedSharp.Mvvm.Components.csproj" />
     <ProjectReference Include="..\RedSharp.Mvvm\RedSharp.Mvvm.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="RedSharp.General" Version="0.1.0.4" />
-    <PackageReference Include="RedSharp.General.Collections" Version="0.1.0.4" />
+    <PackageReference Include="RedSharp.General" Version="0.2.0" />
+    <PackageReference Include="RedSharp.General.Collections" Version="0.2.0" />
   </ItemGroup>
 
 </Project>

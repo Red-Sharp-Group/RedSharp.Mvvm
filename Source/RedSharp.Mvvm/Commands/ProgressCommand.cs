@@ -32,14 +32,23 @@ namespace RedSharp.Mvvm.Commands
         /// <inheritdoc cref="AsyncCommand.CanExecute"/>
         public bool CanExecute()
         {
-            if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke();
-        }
+            if (IsExecuting)
+                return false;
 
-        /// <inheritdoc cref="AsyncCommand.Execute"/>
-        public void Execute() => ExecuteAsync().Wait();
+            if (_canExecute == null)
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke();
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
+        }
 
         /// <inheritdoc cref="AsyncCommand.ExecuteAsync"/>
         public async Task ExecuteAsync()
@@ -47,26 +56,21 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute())
                 return;
 
+            BeginExecution();
+
             try
             {
-                var task = _execute.Invoke(InitializeProgressHandler());
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke(InitializeProgressHandler()));
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
             finally
             {
                 ResetProgressValue();
 
-                IsRunning = false;
+                EndExecution();
             }
         }
 
@@ -105,14 +109,23 @@ namespace RedSharp.Mvvm.Commands
         /// <inheritdoc cref="AsyncCommand{TArgument}.CanExecute(TArgument)"/>
         public bool CanExecute(TArgument argument)
         {
-            if (_canExecute == null)
-                return !IsRunning;
-            else
-                return !IsRunning && _canExecute.Invoke(argument);
-        }
+            if (IsExecuting)
+                return false;
 
-        /// <inheritdoc cref="AsyncCommand{TArgument}.Execute(TArgument)"/>
-        public void Execute(TArgument argument) => ExecuteAsync(argument).Wait();
+            if (_canExecute == null)
+                return true;
+
+            try
+            {
+                return _canExecute.Invoke(argument);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
+        }
 
         /// <inheritdoc cref="AsyncCommand{TArgument}.ExecuteAsync(TArgument)"/>
         public async Task ExecuteAsync(TArgument argument)
@@ -120,41 +133,33 @@ namespace RedSharp.Mvvm.Commands
             if (!CanExecute(argument))
                 return;
 
+            BeginExecution();
+
             try
             {
-                var task = _execute.Invoke(argument, InitializeProgressHandler());
-
-                if (!task.Wait(AcceptableDelayTime))
-                {
-                    IsRunning = true;
-
-                    await task;
-                }
+                await AwaitWithRunningStateAsync(_execute.Invoke(argument, InitializeProgressHandler()));
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
             finally
             {
                 ResetProgressValue();
 
-                IsRunning = false;
+                EndExecution();
             }
         }
 
         bool ICommand.CanExecute(object parameter)
         {
-            if (parameter is TArgument)
-                return CanExecute((TArgument)parameter);
-            else
-                return false;
+            return TryCastParameter(parameter, out TArgument argument) && CanExecute(argument);
         }
 
         void ICommand.Execute(object parameter)
         {
-            if (parameter is TArgument)
-                ExecuteAsync((TArgument)parameter);
+            if (TryCastParameter(parameter, out TArgument argument))
+                ExecuteAsync(argument);
         }
 
         protected override double CorrectProgressValue(double input)

@@ -19,6 +19,9 @@ namespace RedSharp.Mvvm.Bindings.Entities
             ForceUpdate();
         }
 
+        public void OwnerPropertyChanging<TValue1>(TValue1 value, string propertyName)
+        { }
+
         public void OwnerPropertyChanged<TValue1>(TValue1 value, string propertyName)
         { }
 

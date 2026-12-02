@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using RedSharp.Mvvm.Abstracts;
 using RedSharp.Mvvm.Commands;
+using RedSharp.Mvvm.Tests.Helpers;
 
 namespace RedSharp.Mvvm.Tests.Commands
 {
@@ -36,7 +37,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             });
 
             // Act
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(command.CanExecute(), Is.True);
@@ -56,7 +57,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             }, () => false);
 
             // Act
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(command.CanExecute(), Is.False);
@@ -71,7 +72,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             // Act
             // Assert
-            Assert.DoesNotThrow(command.Execute);
+            Assert.DoesNotThrow(() => command.ExecuteAsync().Wait());
         }
 
         //=======================================================================================================//
@@ -90,7 +91,7 @@ namespace RedSharp.Mvvm.Tests.Commands
                     isRunningChanged = true;
             };
 
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.False);
@@ -119,7 +120,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             command.PropertyChanged += @delegate;
 
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.True);
@@ -162,7 +163,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             initialValue = command.Progress;
 
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             finalValue = command.Progress;
 
@@ -170,6 +171,54 @@ namespace RedSharp.Mvvm.Tests.Commands
             Assert.That(initialValue, Is.EqualTo(0.0));
             Assert.That(progressChanged, Is.True);
             Assert.That(reportedValue, Is.EqualTo(targetValue));
+            Assert.That(finalValue, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void Execute_FastCallbackReportsProgress_ProgressIsResetAfterCompletion()
+        {
+            // Arrange
+            var finalValue = -1.0d;
+
+            // Act
+            SingleThreadSynchronizationContext.Run(async () =>
+            {
+                var command = new ProgressCommand(progress => { progress.Report(0.7d); return Task.CompletedTask; });
+
+                await command.ExecuteAsync();
+
+                // let the posted progress reports be processed
+                await Task.Yield();
+
+                finalValue = command.Progress;
+            });
+
+            // Assert
+            Assert.That(finalValue, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void Execute_ReportAfterCompletion_ReportIsIgnored()
+        {
+            // Arrange
+            var finalValue = -1.0d;
+            var storedProgress = default(IProgress<double>);
+
+            // Act
+            SingleThreadSynchronizationContext.Run(async () =>
+            {
+                var command = new ProgressCommand(progress => { storedProgress = progress; return Task.CompletedTask; });
+
+                await command.ExecuteAsync();
+
+                storedProgress.Report(0.7d);
+
+                await Task.Yield();
+
+                finalValue = command.Progress;
+            });
+
+            // Assert
             Assert.That(finalValue, Is.EqualTo(0.0));
         }
     }

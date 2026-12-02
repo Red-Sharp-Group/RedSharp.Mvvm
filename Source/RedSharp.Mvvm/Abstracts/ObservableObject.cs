@@ -1,14 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Net.NetworkInformation;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Components;
-using RedSharp.Mvvm.Interfaces;
-using RedSharp.Mvvm.Utils;
 
 namespace RedSharp.Mvvm.Abstracts
 {
@@ -17,6 +11,9 @@ namespace RedSharp.Mvvm.Abstracts
     /// </summary>
     public abstract class ObservableObject : INotifyPropertyChanging, INotifyPropertyChanged
     {
+        public static readonly PropertyChangingEventArgs AllPropertiesChangingArguments = new PropertyChangingEventArgs(null);
+        public static readonly PropertyChangedEventArgs AllPropertiesChangedArguments = new PropertyChangedEventArgs(null);
+
         public const float DefaultFloatValuePrecision = 0.0001f;
         public const double DefaultDoubleValuePrecision = 0.0001d; 
 
@@ -32,7 +29,13 @@ namespace RedSharp.Mvvm.Abstracts
         /// <remarks>
         /// Performs call in try catch statement
         /// </remarks>
-        protected void RaisePropertyChanging([CallerMemberName] string property = null) => PropertyChanging.InvokeSafe(this, property);
+        protected void RaisePropertyChanging([CallerMemberName] string property = null)
+        {
+            if (string.IsNullOrEmpty(property))
+                PropertyChanging.InvokeSafe(this, AllPropertiesChangingArguments);
+            else
+                PropertyChanging.InvokeSafe(this, property);
+        }
 
         /// <summary>
         /// Should be called after the value is changed
@@ -40,7 +43,13 @@ namespace RedSharp.Mvvm.Abstracts
         /// <remarks>
         /// Performs call in try catch statement
         /// </remarks>
-        protected void RaisePropertyChanged([CallerMemberName] string property = null) => PropertyChanged.InvokeSafe(this, property);
+        protected void RaisePropertyChanged([CallerMemberName] string property = null)
+        {
+            if (string.IsNullOrEmpty(property))
+                PropertyChanged.InvokeSafe(this, AllPropertiesChangedArguments);
+            else
+                PropertyChanged.InvokeSafe(this, property);
+        }
 
 
         /// <summary>
@@ -98,7 +107,9 @@ namespace RedSharp.Mvvm.Abstracts
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected bool CompareAndSetValueWithPrecision(ref float field, float value, float precision = DefaultFloatValuePrecision, [CallerMemberName] string propertyName = null)
         {
-            if (Math.Abs(field - value) < precision)
+            // Equals handles NaN and infinities: NaN.Equals(NaN) and Inf.Equals(Inf) are true,
+            // while the subtraction below yields NaN for them and never satisfies the precision check
+            if (field.Equals(value) || Math.Abs(field - value) < precision)
                 return false;
 
             SetValue(ref field, value, propertyName);
@@ -112,7 +123,8 @@ namespace RedSharp.Mvvm.Abstracts
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected bool CompareAndSetValueWithPrecision(ref double field, double value, double precision = DefaultDoubleValuePrecision, [CallerMemberName] string propertyName = null)
         {
-            if (Math.Abs(field - value) < precision)
+            // Equals handles NaN and infinities, see the float version
+            if (field.Equals(value) || Math.Abs(field - value) < precision)
                 return false;
 
             SetValue(ref field, value, propertyName);
@@ -136,6 +148,8 @@ namespace RedSharp.Mvvm.Abstracts
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected bool CompareAndSetValue<TValue>(ref TValue field, TValue value, IEqualityComparer<TValue> comparer, [CallerMemberName] string propertyName = null)
         {
+            ArgumentsGuard.ThrowIfNull(comparer, nameof(comparer));
+
             if (comparer.Equals(field, value))
                 return false;
 

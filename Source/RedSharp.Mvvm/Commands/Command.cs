@@ -32,8 +32,17 @@ namespace RedSharp.Mvvm.Commands
         {
             if (_canExecute == null)
                 return true;
-            else
+
+            try
+            {
                 return _canExecute.Invoke();
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
         }
 
         /// <summary>
@@ -50,11 +59,11 @@ namespace RedSharp.Mvvm.Commands
 
             try
             {
-                _execute?.Invoke();
+                _execute.Invoke();
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
         }
 
@@ -95,8 +104,17 @@ namespace RedSharp.Mvvm.Commands
         {
             if (_canExecute == null)
                 return true;
-            else
+
+            try
+            {
                 return _canExecute.Invoke(argument);
+            }
+            catch (Exception exception)
+            {
+                TraceException(exception);
+
+                return false;
+            }
         }
 
         /// <summary>
@@ -115,26 +133,23 @@ namespace RedSharp.Mvvm.Commands
 
             try
             {
-                _execute?.Invoke(argument);
+                _execute.Invoke(argument);
             }
-            catch
+            catch (Exception exception)
             {
-                /*usually the application ends without try catch*/
+                TraceException(exception);
             }
         }
 
         bool ICommand.CanExecute(object parameter)
         {
-            if (parameter is TArgument)
-                return CanExecute((TArgument)parameter);
-            else
-                return false;
+            return TryCastParameter(parameter, out TArgument argument) && CanExecute(argument);
         }
 
         void ICommand.Execute(object parameter)
         {
-            if (parameter is TArgument)
-                Execute((TArgument)parameter);
+            if (TryCastParameter(parameter, out TArgument argument))
+                Execute(argument);
         }
     }
 }

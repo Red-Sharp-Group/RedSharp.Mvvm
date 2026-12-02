@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace RedSharp.Mvvm.Abstracts
 {
@@ -10,7 +11,8 @@ namespace RedSharp.Mvvm.Abstracts
     {
         private TParameter _progress;
 
-        private Progress<TParameter> _progressHandler;
+        // Protects from late progress reports, see the same field in ProgressCommandBase<TParameter>
+        private int _executionVersion;
 
         /// <inheritdoc cref="ProgressCommandBase{TParameter}.Progress"/>
         public TParameter Progress
@@ -37,15 +39,22 @@ namespace RedSharp.Mvvm.Abstracts
         /// <inheritdoc cref="ProgressCommandBase{TParameter}.InitializeProgressHandler"/>
         protected IProgress<TParameter> InitializeProgressHandler()
         {
-            if (_progressHandler == null)
-                _progressHandler = new Progress<TParameter>(value => Progress = value);
+            _executionVersion++;
 
-            return _progressHandler;
+            var version = _executionVersion;
+
+            return new Progress<TParameter>(value =>
+            {
+                if (version == Volatile.Read(ref _executionVersion))
+                    Progress = value;
+            });
         }
 
         /// <inheritdoc cref="ProgressCommandBase{TParameter}.ResetProgressValue"/>
         protected void ResetProgressValue()
         {
+            _executionVersion++;
+
             Progress = GetDefaultProgressValue();
         }
 

@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using System;
 using System.Threading;
 using System.Windows.Input;
 
@@ -12,17 +11,31 @@ namespace RedSharp.Mvvm.Abstracts
         /// </summary>
         private class InternalCancelCommand : CommandBase, ICommand
         {
+            private readonly AsyncCancellableCommandBase _owner;
+
+            public InternalCancelCommand(AsyncCancellableCommandBase owner)
+            {
+                _owner = owner;
+            }
+
             public CancellationTokenSource CancellationTokenSource { get; set; }
 
             public bool CanExecute(object parameter)
             {
-                return CancellationTokenSource != null;
+                return CancellationTokenSource != null && !CancellationTokenSource.IsCancellationRequested;
             }
 
             public void Execute(object parameter)
             {
-                if (CancellationTokenSource != null)
-                    CancellationTokenSource.Cancel();
+                if (!CanExecute(parameter))
+                    return;
+
+                // set before the cancellation, so the flag is already true when the execution observes the cancellation
+                _owner.IsCanceling = true;
+
+                CancellationTokenSource.Cancel();
+
+                RaiseCanExecute();
             }
         }
 
@@ -42,7 +55,7 @@ namespace RedSharp.Mvvm.Abstracts
 
         public AsyncCancellableCommandBase()
         {
-            _cancelCommand = new InternalCancelCommand();
+            _cancelCommand = new InternalCancelCommand(this);
         }
 
         /// <summary>
@@ -75,15 +88,12 @@ namespace RedSharp.Mvvm.Abstracts
         protected CancellationToken InitializeCancelCommand()
         {
             var tokenSource = new CancellationTokenSource();
-            var token = tokenSource.Token;
-
-            token.Register(() => IsCanceling = true, true);
 
             _cancelCommand.CancellationTokenSource = tokenSource;
 
             _cancelCommand.RaiseCanExecute();
 
-            return token;
+            return tokenSource.Token;
         }
 
         /// <summary>
@@ -91,7 +101,7 @@ namespace RedSharp.Mvvm.Abstracts
         /// </summary>
         protected void ResetCancelCommand()
         {
-            _cancelCommand.CancellationTokenSource.Dispose();
+            _cancelCommand.CancellationTokenSource?.Dispose();
             _cancelCommand.CancellationTokenSource = null;
 
             _cancelCommand.RaiseCanExecute();

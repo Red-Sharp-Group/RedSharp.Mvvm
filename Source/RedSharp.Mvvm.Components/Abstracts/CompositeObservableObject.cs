@@ -61,21 +61,29 @@ namespace RedSharp.Mvvm.Abstracts
 
         protected override void SetValue<TValue>(ref TValue field, TValue value, [CallerMemberName] string propertyName = null)
         {
+            NotifyComponentsPropertyChanging(field, propertyName);
+
             base.SetValue(ref field, value, propertyName);
 
-            NotifyComponents(value, propertyName);
+            NotifyComponentsPropertyChanged(value, propertyName);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void NotifyComponents<TValue>(TValue value, [CallerMemberName] string propertyName = null)
+        protected void NotifyComponentsPropertyChanging<TValue>(TValue value, [CallerMemberName] string propertyName = null)
         {
             ArgumentsGuard.ThrowIfNull(propertyName, nameof(propertyName));
 
-            if (_componentsNumber == 0)
-                return;
+            if (_componentsNumber != 0)
+                for (int i = 0; i < _componentsNumber && i < _components.Length; i++)
+                    _components[i].OwnerPropertyChanging(value, propertyName);
+        } 
 
-            for (int i = 0; i < _componentsNumber && i < _components.Length; i++)
-                _components[i].OwnerPropertyChanged(value, propertyName);
+        protected void NotifyComponentsPropertyChanged<TValue>(TValue value, [CallerMemberName] string propertyName = null)
+        {
+            ArgumentsGuard.ThrowIfNull(propertyName, nameof(propertyName));
+
+            if (_componentsNumber != 0)
+                for (int i = 0; i < _componentsNumber && i < _components.Length; i++)
+                    _components[i].OwnerPropertyChanged(value, propertyName);
         }        
     }
 }

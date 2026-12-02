@@ -36,7 +36,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             });
 
             // Act
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(command.CanExecute(), Is.True);
@@ -56,7 +56,7 @@ namespace RedSharp.Mvvm.Tests.Commands
             }, () => false);
 
             // Act
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(command.CanExecute(), Is.False);
@@ -71,7 +71,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             // Act
             // Assert
-            Assert.DoesNotThrow(command.Execute);
+            Assert.DoesNotThrow(() => command.ExecuteAsync().Wait());
         }
 
         //=======================================================================================================//
@@ -90,7 +90,7 @@ namespace RedSharp.Mvvm.Tests.Commands
                     isRunningChanged = true;
             };
 
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.False);
@@ -119,7 +119,7 @@ namespace RedSharp.Mvvm.Tests.Commands
 
             command.PropertyChanged += @delegate;
 
-            command.Execute();
+            command.ExecuteAsync().Wait();
 
             // Assert
             Assert.That(isRunningChanged, Is.True);

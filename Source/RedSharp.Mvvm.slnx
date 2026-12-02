@@ -1,10 +1,11 @@
 <Solution>
   <Folder Name="/Tests/">
-    <Project Path="RedSharp.Mvvm.Bindings.Tests/RedSharp.Mvvm.Bindings.Tests.csproj"/>
-    <Project Path="RedSharp.Mvvm.Tests/RedSharp.Mvvm.Tests.csproj"/>
+    <Project Path="RedSharp.Mvvm.Bindings.Tests/RedSharp.Mvvm.Bindings.Tests.csproj" />
+    <Project Path="RedSharp.Mvvm.Tests/RedSharp.Mvvm.Tests.csproj" />
   </Folder>
-  <Project Path="RedSharp.Mvvm.Bindings/RedSharp.Mvvm.Bindings.csproj"/>
-  <Project Path="RedSharp.Mvvm.Collections/RedSharp.Mvvm.Collections.csproj"/>
-  <Project Path="RedSharp.Mvvm.Validation/RedSharp.Mvvm.Validation.csproj"/>
+  <Project Path="RedSharp.Mvvm.Bindings/RedSharp.Mvvm.Bindings.csproj" />
+  <Project Path="RedSharp.Mvvm.Collections/RedSharp.Mvvm.Collections.csproj" />
+  <Project Path="RedSharp.Mvvm.Components/RedSharp.Mvvm.Components.csproj" Id="10f53d11-97fd-4dcd-bc23-7690122426f2" />
+  <Project Path="RedSharp.Mvvm.Validation/RedSharp.Mvvm.Validation.csproj" />
   <Project Path="RedSharp.Mvvm/RedSharp.Mvvm.csproj" />
 </Solution>

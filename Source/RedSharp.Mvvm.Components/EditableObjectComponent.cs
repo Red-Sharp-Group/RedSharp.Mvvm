@@ -123,6 +123,9 @@ namespace RedSharp.Mvvm.Components
             IsBeingEdited = false;
         }
 
+        void IObservableComponent.OwnerPropertyChanging<TValue>(TValue value, string propertyName)
+        { }
+
         void IObservableComponent.OwnerPropertyChanged<TValue>(TValue value, string propertyName)
         { }
 

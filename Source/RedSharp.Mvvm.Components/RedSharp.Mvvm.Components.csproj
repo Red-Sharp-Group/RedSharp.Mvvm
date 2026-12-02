@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(SolutionDir)..\Builds\Properties\NetSdk.props" />
+
+  <PropertyGroup>
+    <TargetFrameworks>$(TargetNetCore);$(TargetNetStandard);$(TargetNetFramework)</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RedSharp.Mvvm\RedSharp.Mvvm.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RedSharp.General" Version="0.2.0" />
+  </ItemGroup>
+
+</Project>
