@@ -103,4 +103,13 @@
   <data name="Exception_ReadOnlyCollection" xml:space="preserve">
     <value>Коллекция доступна только для чтения.</value>
   </data>
+  <data name="Exception_Reentrancy" xml:space="preserve">
+    <value>Коллекцию нельзя изменять во время оповещения о её изменениях.</value>
+  </data>
+  <data name="Exception_MultidimensionalArray" xml:space="preserve">
+    <value>Многомерные массивы не поддерживаются.</value>
+  </data>
+  <data name="Exception_KeyAlreadyExists" xml:space="preserve">
+    <value>Элемент с таким ключом уже добавлен.</value>
+  </data>
 </root>

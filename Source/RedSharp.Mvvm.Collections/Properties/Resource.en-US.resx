@@ -103,4 +103,13 @@
   <data name="Exception_ReadOnlyCollection" xml:space="preserve">
     <value>The collection is read only.</value>
   </data>
+  <data name="Exception_Reentrancy" xml:space="preserve">
+    <value>The collection cannot be modified while it raises its change notifications.</value>
+  </data>
+  <data name="Exception_MultidimensionalArray" xml:space="preserve">
+    <value>Multidimensional arrays are not supported.</value>
+  </data>
+  <data name="Exception_KeyAlreadyExists" xml:space="preserve">
+    <value>An item with the same key has already been added.</value>
+  </data>
 </root>

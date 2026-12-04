@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Tests/">
     <Project Path="RedSharp.Mvvm.Bindings.Tests/RedSharp.Mvvm.Bindings.Tests.csproj" />
+    <Project Path="RedSharp.Mvvm.Collections.Tests/RedSharp.Mvvm.Collections.Tests.csproj" />
     <Project Path="RedSharp.Mvvm.Tests/RedSharp.Mvvm.Tests.csproj" />
   </Folder>
   <Project Path="RedSharp.Mvvm.Bindings/RedSharp.Mvvm.Bindings.csproj" />

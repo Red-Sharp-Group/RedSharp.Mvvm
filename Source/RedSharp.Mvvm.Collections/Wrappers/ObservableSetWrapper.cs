@@ -1,29 +1,22 @@
-﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Collections.Abstracts;
 using RedSharp.Mvvm.Collections.Interfaces;
-using RedSharp.Mvvm.Collections.Properties;
 
 namespace RedSharp.Mvvm.Collections.Wrappers
 {
     /// <summary>
-    /// A simple wrapper that implements <see cref="IObservableCollection{TItem}"/>.
+    /// A simple wrapper that implements <see cref="IObservableSet{TItem}"/>.
     /// </summary>
     /// <remarks>
-    /// WARNING This collection cannot perform <see cref="INotifyCollectionChanged"/> operation 
-    /// in a way that does f.e. <see cref="SortedSet{T}"/> so it cannot imitate it fully.
+    /// The items, the indexes and the notifications are handled by <see cref="ObservableCollectionWrapper{TItem}"/>,
+    /// see its remarks: the items are exposed in the insertion order, the order of the wrapped set is ignored.
     /// <br/>Also, I have to warn you that this is a wrapper object with an additional functionality,
     /// so it may require more actions to do the same things.
     /// </remarks>
-    public class ObservableSetWrapper<TItem> : NotifyCollectionChangedBase<TItem>, IObservableSet<TItem>
+    public class ObservableSetWrapper<TItem> : ObservableCollectionWrapper<TItem>, IObservableSet<TItem>
     {
-        private ISet<TItem> _internalCollection;
+        private readonly ISet<TItem> _internalSet;
 
         /// <summary>
         /// Creates an instance of a <see cref="HashSet{T}"/> as an internal collection.
@@ -31,273 +24,104 @@ namespace RedSharp.Mvvm.Collections.Wrappers
         public ObservableSetWrapper() : this(new HashSet<TItem>())
         { }
 
-        public ObservableSetWrapper(ISet<TItem> internalCollection)
+        /// <inheritdoc cref="ObservableCollectionWrapper{TItem}(ICollection{TItem}, IEqualityComparer{TItem})"/>
+        public ObservableSetWrapper(ISet<TItem> internalCollection, IEqualityComparer<TItem> comparer = null) : base(internalCollection, comparer)
         {
-            ArgumentsGuard.ThrowIfNull(internalCollection, nameof(internalCollection));
-
-            _internalCollection = internalCollection;
-
-            TrackChanges(_internalCollection);
+            _internalSet = internalCollection;
         }
 
         /// <inheritdoc/>
         /// <remarks>
-        /// Can be observed.
+        /// <see cref="ICollection{T}.Add(T)"/> is the same operation without the result.
         /// </remarks>
-        public int Count => _internalCollection.Count;
-
-        /// <inheritdoc/>
-        public bool IsReadOnly => _internalCollection.IsReadOnly;
-
-        /// <inheritdoc/>
-        void ICollection<TItem>.Add(TItem item) => Add(item);
-
-        /// <inheritdoc/>
-        public void AddRange(IEnumerable<TItem> items)
+        public new bool Add(TItem item)
         {
-            ThrowIfReadOnly();
+            var count = Count;
 
-            var itemsList = new List<TItem>();
+            base.Add(item);
 
-            foreach (var item in items)
-                if (!_internalCollection.Contains(item))
-                    itemsList.Add(item);
-
-            if (itemsList.Count == 0)
-                return;
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            foreach (var item in itemsList)
-                _internalCollection.Add(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            TrackChanges(itemsList);
-            RaiseAdding(itemsList);
+            return Count != count;
         }
 
         /// <inheritdoc/>
-        public bool Add(TItem item)
-        {
-            ThrowIfReadOnly();
-
-            if (_internalCollection.Contains(item))
-                return false;
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            _internalCollection.Add(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            TrackChanges(item);
-            RaiseAdding(item);
-
-            return true;
-        }
-
-        /// <inheritdoc/>
-        public bool Contains(TItem item)
-        {
-            return _internalCollection.Contains(item);
-        }
-
-        /// <inheritdoc/>
-        public void RemoveRange(IEnumerable<TItem> items)
-        {
-            ThrowIfReadOnly();
-
-            if (_internalCollection.Count == 0)
-                return;
-
-            if (!items.Any())
-                return;
-
-            var itemsList = new List<TItem>();
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            foreach (var item in items)
-                if (_internalCollection.Remove(item))
-                    itemsList.Add(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-
-            if (itemsList.Count > 0)
-            {
-                UntrackChanges(itemsList);
-                RaiseAdding(itemsList);
-            }
-        }
-
-        /// <inheritdoc/>
-        public bool Remove(TItem item)
-        {
-            ThrowIfReadOnly();
-
-            if (_internalCollection.Count == 0)
-                return false;
-
-            if (_internalCollection.Contains(item))
-                return false;
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            _internalCollection.Remove(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            UntrackChanges(item);
-            RaiseRemoving(item);
-
-            return true;
-        }
-
-        /// <inheritdoc/>
-        public void Clear()
-        {
-            ThrowIfReadOnly();
-
-            if (_internalCollection.Count == 0)
-                return;
-
-            UntrackChanges(_internalCollection);
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            _internalCollection.Clear();
-
-            RaisePropertyChanged(CountChangedArgs);
-            RaiseClearing();
-        }
-
-        /// <inheritdoc/>
-        public void IntersectWith(IEnumerable<TItem> other) => _internalCollection.IntersectWith(other);
-
-        /// <inheritdoc/>
-        public bool IsProperSubsetOf(IEnumerable<TItem> other) => _internalCollection.IsProperSubsetOf(other);
-
-        /// <inheritdoc/>
-        public bool IsProperSupersetOf(IEnumerable<TItem> other) => _internalCollection.IsProperSupersetOf(other);
-
-        /// <inheritdoc/>
-        public bool IsSubsetOf(IEnumerable<TItem> other) => _internalCollection.IsSubsetOf(other);
-
-        /// <inheritdoc/>
-        public bool IsSupersetOf(IEnumerable<TItem> other) => _internalCollection.IsSupersetOf(other);
-
-        /// <inheritdoc/>
-        public bool Overlaps(IEnumerable<TItem> other) => _internalCollection.Overlaps(other);
-
-        /// <inheritdoc/>
-        public bool SetEquals(IEnumerable<TItem> other) => _internalCollection.SetEquals(other);
-
-        /// <inheritdoc/>
+        /// <remarks>
+        /// The same as <see cref="ObservableCollectionWrapper{TItem}.AddRange(IEnumerable{TItem})"/>.
+        /// </remarks>
         public void UnionWith(IEnumerable<TItem> other)
         {
-            ThrowIfReadOnly();
-            ArgumentsGuard.ThrowIfNull(other, nameof(other));
-
-            var newItems = new List<TItem>();
-
-            foreach (var item in other)
-                if (!_internalCollection.Contains(item))
-                    newItems.Add(item);
-
-            if (newItems.Count == 0)
-                return;
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            foreach (var item in newItems)
-                _internalCollection.Add(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            TrackChanges(newItems);
-            RaiseAdding(newItems);
+            AddRange(other);
         }
 
         /// <inheritdoc/>
+        /// <remarks>
+        /// The same as <see cref="ObservableCollectionWrapper{TItem}.RemoveRange(IEnumerable{TItem})"/>.
+        /// </remarks>
         public void ExceptWith(IEnumerable<TItem> other)
         {
-            ThrowIfReadOnly();
-            ArgumentsGuard.ThrowIfNull(other, nameof(other));
-
-            var oldItems = new List<TItem>();
-
-            foreach (var item in other)
-                if (_internalCollection.Contains(item))
-                    oldItems.Add(item);
-
-            if (oldItems.Count == 0)
-                return;
-
-            RaisePropertyChanging(CountChangingArgs);
-
-            foreach (var item in oldItems)
-                _internalCollection.Remove(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            UntrackChanges(oldItems);
-            RaiseRemoving(oldItems);
+            RemoveRange(other);
         }
 
         /// <inheritdoc/>
+        /// <remarks>
+        /// Calculated by the wrapped set (its comparer and its rules are kept, f.e. "other" is treated as a set)
+        /// and notified as a reset: the operation is rare, it is not worth calculating the exact difference.
+        /// The kept items stay in their order.
+        /// </remarks>
+        public void IntersectWith(IEnumerable<TItem> other)
+        {
+            ThrowIfCannotModify();
+            ArgumentsGuard.ThrowIfNull(other, nameof(other));
+
+            var count = _internalSet.Count;
+
+            _internalSet.IntersectWith(other);
+
+            // the intersection can only remove, so the same count means nothing has changed
+            if (_internalSet.Count == count)
+                return;
+
+            SynchronizeWithCollection();
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Calculated by the wrapped set (its comparer and its rules are kept, f.e. "other" is treated as a set)
+        /// and notified as a reset: the operation is rare, it is not worth calculating the exact difference.
+        /// The kept items stay in their order, the added ones go to the end.
+        /// </remarks>
         public void SymmetricExceptWith(IEnumerable<TItem> other)
         {
-            ThrowIfReadOnly();
+            ThrowIfCannotModify();
             ArgumentsGuard.ThrowIfNull(other, nameof(other));
 
-            var newItems = new List<TItem>();
-            var oldItems = new List<TItem>();
+            // a lazy sequence has to be enumerated only once: it is checked for emptiness and passed to the set
+            var candidates = other.ToArray();
 
-            foreach (var item in other)
-            {
-                if (_internalCollection.Contains(item))
-                    oldItems.Add(item);
-                else
-                    newItems.Add(item);
-            }
-
-            if (oldItems.Count == 0 && newItems.Count == 0)
+            // every item of a non-empty "other" is either added or removed, so only an empty one changes nothing
+            if (candidates.Length == 0)
                 return;
 
-            RaisePropertyChanging(CountChangingArgs);
+            _internalSet.SymmetricExceptWith(candidates);
 
-            foreach (var item in newItems)
-                _internalCollection.Add(item);
-
-            foreach (var item in oldItems)
-                _internalCollection.Remove(item);
-
-            RaisePropertyChanged(CountChangedArgs);
-            UntrackChanges(oldItems);
-            RaiseRemoving(oldItems);
-            TrackChanges(newItems);
-            RaiseAdding(newItems);
+            SynchronizeWithCollection();
         }
 
         /// <inheritdoc/>
-        public IEnumerator<TItem> GetEnumerator()
-        {
-            return _internalCollection.GetEnumerator();
-        }
+        public bool IsProperSubsetOf(IEnumerable<TItem> other) => _internalSet.IsProperSubsetOf(other);
 
         /// <inheritdoc/>
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return _internalCollection.GetEnumerator();
-        }
+        public bool IsProperSupersetOf(IEnumerable<TItem> other) => _internalSet.IsProperSupersetOf(other);
 
         /// <inheritdoc/>
-        public void CopyTo(TItem[] array, int arrayIndex)
-        {
-            _internalCollection.CopyTo(array, arrayIndex);
-        }
+        public bool IsSubsetOf(IEnumerable<TItem> other) => _internalSet.IsSubsetOf(other);
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ThrowIfReadOnly()
-        {
-            if (IsReadOnly)
-                throw new NotSupportedException(Resource.Exception_ReadOnlyCollection);
-        }
+        /// <inheritdoc/>
+        public bool IsSupersetOf(IEnumerable<TItem> other) => _internalSet.IsSupersetOf(other);
+
+        /// <inheritdoc/>
+        public bool Overlaps(IEnumerable<TItem> other) => _internalSet.Overlaps(other);
+
+        /// <inheritdoc/>
+        public bool SetEquals(IEnumerable<TItem> other) => _internalSet.SetEquals(other);
     }
 }

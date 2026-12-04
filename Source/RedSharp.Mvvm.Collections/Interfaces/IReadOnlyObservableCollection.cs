@@ -7,7 +7,7 @@ namespace RedSharp.Mvvm.Collections.Interfaces
     /// Implementation of <see cref="IReadOnlyCollection{T}"/> with reactivity
     /// </summary>
     /// <remarks>
-    /// The property <see cref="IReadOnlyObservableCollection{T}.Count"/> can be observed.
+    /// The property <see cref="IReadOnlyCollection{T}.Count"/> can be observed.
     /// </remarks>
     public interface IReadOnlyObservableCollection<out TItem> : IReadOnlyCollection<TItem>, IObservableEnumerable<TItem>, INotifyPropertyChanging, INotifyPropertyChanged
     { }

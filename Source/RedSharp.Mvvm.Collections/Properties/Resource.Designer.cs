@@ -61,11 +61,38 @@ namespace RedSharp.Mvvm.Collections.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to An item with the same key has already been added..
+        /// </summary>
+        internal static string Exception_KeyAlreadyExists {
+            get {
+                return ResourceManager.GetString("Exception_KeyAlreadyExists", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Multidimensional arrays are not supported..
+        /// </summary>
+        internal static string Exception_MultidimensionalArray {
+            get {
+                return ResourceManager.GetString("Exception_MultidimensionalArray", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The collection is read only..
         /// </summary>
         internal static string Exception_ReadOnlyCollection {
             get {
                 return ResourceManager.GetString("Exception_ReadOnlyCollection", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The collection cannot be modified while it raises its change notifications..
+        /// </summary>
+        internal static string Exception_Reentrancy {
+            get {
+                return ResourceManager.GetString("Exception_Reentrancy", resourceCulture);
             }
         }
     }

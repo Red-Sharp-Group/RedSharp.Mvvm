@@ -6,108 +6,17 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 using RedSharp.General.Helpers;
+using RedSharp.Mvvm.Collections.Enums;
+using RedSharp.Mvvm.Collections.Helpers;
 using RedSharp.Mvvm.Collections.Interfaces;
 using RedSharp.Mvvm.Collections.Models;
+using RedSharp.Mvvm.Collections.Properties;
 
 namespace RedSharp.Mvvm.Collections.Abstracts
 {
     public abstract class NotifyCollectionChangedBase<TItem> : INotifyCollectionChanged, INotifyItemChanging, INotifyItemChanged, INotifyPropertyChanging, INotifyPropertyChanged
     {
-        /// <summary>
-        /// This item is better than the similarly implemented collection for <see cref="INotifyCollectionChanged"/> 
-        /// as this one doesn't box the value.
-        /// </summary>
-        public class SingleItemList<TSingleItem> : IList<TSingleItem>
-        {
-            public class SingleItemEnumerator : IEnumerator<TSingleItem>
-            {
-                private TSingleItem _item;
-                private bool _state;
-
-                public SingleItemEnumerator(TSingleItem item)
-                {
-                    _item = item;
-                }
-
-                public TSingleItem Current => _item;
-
-                object IEnumerator.Current => _item;
-
-                public bool MoveNext()
-                {
-                    _state = !_state;
-
-                    return _state;
-                }
-
-                public void Reset()
-                {
-                    _state = false;
-                }
-
-                public void Dispose()
-                { }
-            }
-
-            private TSingleItem _item;
-
-            public SingleItemList(TSingleItem item)
-            {
-                _item = item;
-            }
-
-            public TSingleItem this[int index]
-            {
-                get
-                {
-                    NumericGuard.ThrowIfNotEqual(index, 0, nameof(index));
-
-                    return _item;
-                }
-                set => throw new NotSupportedException();
-            }
-
-            public int Count => 1;
-
-            public bool IsReadOnly => true;
-
-
-            public void Add(TSingleItem item) => throw new NotSupportedException();
-
-            public void Insert(int index, TSingleItem item) => throw new NotSupportedException();
-
-            public bool Remove(TSingleItem item) => throw new NotSupportedException();
-
-            public void RemoveAt(int index) => throw new NotSupportedException();
-
-            public void Clear() => throw new NotSupportedException();
-
-
-            public bool Contains(TSingleItem item) => object.Equals(_item, item);
-
-            public void CopyTo(TSingleItem[] array, int arrayIndex)
-            {
-                NumericGuard.ThrowIfGreaterOrEqual(arrayIndex, array.Length, nameof(arrayIndex));
-
-                array[arrayIndex] = _item;
-            }
-
-            public int IndexOf(TSingleItem item)
-            {
-                if (Contains(item))
-                    return 0;
-
-                return -1;
-            }
-
-            public IEnumerator<TSingleItem> GetEnumerator() => new SingleItemEnumerator(_item);
-
-            IEnumerator IEnumerable.GetEnumerator() => new SingleItemEnumerator(_item);
-        }
-
         public static readonly PropertyChangingEventArgs CountChangingArgs = new PropertyChangingEventArgs(nameof(ICollection.Count));
         public static readonly PropertyChangedEventArgs CountChangedArgs = new PropertyChangedEventArgs(nameof(ICollection.Count));
 
@@ -117,8 +26,19 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         public const string IndexerProperty = "Item[]";
         public const string IndexerPropertyFormat = "Item[{0}]";
 
-        private bool _itemNotifiesOnPropertyChanging;
-        private bool _itemNotifiesOnPropertyChanged;
+        /// <summary>
+        /// The index is not known by the collection.
+        /// </summary>
+        /// <remarks>
+        /// Avoid it: WPF and Avalonia need indexes (f.e. WPF throws on a removal without index),
+        /// it is left only for the collections that do not support indexes yet.
+        /// </remarks>
+        protected const int UnknownIndex = -1;
+
+        /// <summary>
+        /// The depth of the collection notifications currently being raised, see <see cref="CheckReentrancy"/>.
+        /// </summary>
+        private int _notificationDepth;
 
 
         /// <inheritdoc/>
@@ -141,12 +61,6 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         public event ItemChangedEventHandler ItemChanged;
 
 
-        public NotifyCollectionChangedBase()
-        {
-            _itemNotifiesOnPropertyChanging = typeof(INotifyPropertyChanging).IsAssignableFrom(typeof(TItem));
-            _itemNotifiesOnPropertyChanged = typeof(INotifyPropertyChanged).IsAssignableFrom(typeof(TItem));
-        }
-
         private void ReRaiseItemPropertyChanging(object sender, PropertyChangingEventArgs arguments)
         {
             RaiseItemChanging(sender, arguments.PropertyName);
@@ -166,35 +80,98 @@ namespace RedSharp.Mvvm.Collections.Abstracts
                 return items.ToList();
         }
 
+        /// <summary>
+        /// The list with a single item for the <see cref="NotifyCollectionChangedEventArgs"/>.
+        /// </summary>
+        /// <remarks>
+        /// Subscribers read the items through the non-generic <see cref="IList"/>, so the value is boxed anyway,
+        /// a plain array is the cheapest option.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static IList ToSingleItemList(TItem item)
+        {
+            return new object[] { item };
+        }
+
+        /// <summary>
+        /// The index of the item in a range, an unknown index stays unknown.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int ShiftIndex(int index, int offset)
+        {
+            return index < 0 ? index : index + offset;
+        }
+
+        private static void TraceException(Exception exception)
+        {
+            Trace.WriteLine(exception.ToString());
+        }
+
+        //====================================================================================================//
+        //============================================ Reentrancy ============================================//
+
+        /// <summary>
+        /// True while the collection raises <see cref="CollectionChanged"/>, <see cref="PropertyChanging"/> or <see cref="PropertyChanged"/>.
+        /// </summary>
+        protected bool IsNotifying => _notificationDepth > 0;
+
+        /// <summary>
+        /// Throws if the collection is modified from a handler of its own notification.
+        /// Has to be invoked at the beginning of every modifying method, before anything is changed or raised.
+        /// </summary>
+        /// <remarks>
+        /// A nested modification is delivered to the subscribers before the outer one,
+        /// so the subscribers that have not received the outer notification yet see the events out of order
+        /// (f.e. WPF CollectionView throws or gets out of sync), the same applies to the property notifications:
+        /// a modification from <see cref="PropertyChanging"/> invalidates indexes already calculated by the outer method.
+        /// <br/>Unlike <see cref="System.Collections.ObjectModel.ObservableCollection{T}"/> there is no exception for a single subscriber,
+        /// the rule is simple: no modifications during the notifications. Item notifications (<see cref="ItemChanging"/>, <see cref="ItemChanged"/>)
+        /// are not restricted, the collection itself is not changing at that moment.
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">The collection is raising its notifications.</exception>
+        protected void CheckReentrancy()
+        {
+            if (_notificationDepth > 0)
+                ThrowReentrancy();
+        }
+
+        /// <exception cref="InvalidOperationException">Always.</exception>
+        protected static void ThrowReentrancy()
+        {
+            throw new InvalidOperationException(Resource.Exception_Reentrancy);
+        }
+
         //====================================================================================================//
         //========================================= Items Changing ===========================================//
 
-        protected bool ItemNotifiesOnPropertyChanging => _itemNotifiesOnPropertyChanging;
-
-        protected bool ItemNotifiesOnPropertyChanged => _itemNotifiesOnPropertyChanged;
-
-
         protected void RaiseItemChanging(object item, string property)
         {
-            if (ItemChanged == null)
+            if (ItemChanging == null)
                 return;
 
             RaiseItemChanging(new ItemChangingEventArgs(item, property));
         }
 
+        /// <remarks>
+        /// Every subscriber is called separately, so an exception in one subscriber does not prevent others from being called.
+        /// </remarks>
         protected void RaiseItemChanging(ItemChangingEventArgs arguments)
         {
-            if (ItemChanged == null)
+            var handlers = ItemChanging;
+
+            if (handlers == null)
                 return;
 
-            try
+            foreach (ItemChangingEventHandler handler in handlers.GetInvocationList())
             {
-                ItemChanging.Invoke(this, arguments);
-            }
-            catch (Exception exception)
-            {
-                Trace.WriteLine(exception.Message);
-                Trace.WriteLine(exception.StackTrace);
+                try
+                {
+                    handler.Invoke(this, arguments);
+                }
+                catch (Exception exception)
+                {
+                    TraceException(exception);
+                }
             }
         }
 
@@ -206,76 +183,98 @@ namespace RedSharp.Mvvm.Collections.Abstracts
             RaiseItemChanged(new ItemChangedEventArgs(item, property));
         }
 
+        /// <remarks>
+        /// Every subscriber is called separately, so an exception in one subscriber does not prevent others from being called.
+        /// </remarks>
         protected void RaiseItemChanged(ItemChangedEventArgs arguments)
         {
-            if (ItemChanged == null)
+            var handlers = ItemChanged;
+
+            if (handlers == null)
                 return;
 
-            try
+            foreach (ItemChangedEventHandler handler in handlers.GetInvocationList())
             {
-                ItemChanged.Invoke(this, arguments);
-            }
-            catch (Exception exception)
-            {
-                Trace.WriteLine(exception.Message);
-                Trace.WriteLine(exception.StackTrace);
+                try
+                {
+                    handler.Invoke(this, arguments);
+                }
+                catch (Exception exception)
+                {
+                    TraceException(exception);
+                }
             }
         }
 
 
+        /// <summary>
+        /// Subscribes to the item notifications, so they are re-raised as <see cref="ItemChanging"/> and <see cref="ItemChanged"/>.
+        /// </summary>
+        /// <remarks>
+        /// The check is done for every item, not for <typeparamref name="TItem"/>: a collection of <see cref="object"/>
+        /// or of an interface can contain both notifying and not notifying items.
+        /// <br/>Value types are ignored: an interface cast boxes a copy, so the subscription would be done to a temporary object.
+        /// <br/>Duplicates are handled by the event itself: every occurrence of an item adds one subscription
+        /// and every removal of an occurrence removes one, so an item stays tracked while at least one occurrence is in the collection.
+        /// As a consequence, <see cref="ItemChanging"/> and <see cref="ItemChanged"/> are raised once per occurrence.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected void TrackChanges(TItem item)
         {
-            if (item == null)
+            // folded into a constant by JIT for every TItem
+            if (typeof(TItem).IsValueType || item == null)
                 return;
 
-            if (_itemNotifiesOnPropertyChanging)
-                ((INotifyPropertyChanging)item).PropertyChanging += ReRaiseItemPropertyChanging;
+            if (item is INotifyPropertyChanging changing)
+                changing.PropertyChanging += ReRaiseItemPropertyChanging;
 
-            if (_itemNotifiesOnPropertyChanged)
-                ((INotifyPropertyChanged)item).PropertyChanged += ReRaiseItemPropertyChanged;
+            if (item is INotifyPropertyChanged changed)
+                changed.PropertyChanged += ReRaiseItemPropertyChanged;
         }
 
+        /// <inheritdoc cref="TrackChanges(TItem)"/>
+        /// <remarks>
+        /// The items are enumerated only once, so a lazy sequence is not evaluated twice.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected void TrackChanges(IEnumerable<TItem> items)
         {
-            if (_itemNotifiesOnPropertyChanging)
-                foreach (var item in items)
-                    if (item != null)
-                        ((INotifyPropertyChanging)item).PropertyChanging += ReRaiseItemPropertyChanging;
+            if (typeof(TItem).IsValueType)
+                return;
 
-            if (_itemNotifiesOnPropertyChanged)
-                foreach (var item in items)
-                    if (item != null)
-                        ((INotifyPropertyChanged)item).PropertyChanged += ReRaiseItemPropertyChanged;
+            foreach (var item in items)
+                TrackChanges(item);
         }
 
 
+        /// <summary>
+        /// Unsubscribes from the item notifications, the opposite of <see cref="TrackChanges(TItem)"/>.
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected void UntrackChanges(TItem item)
         {
-            if (item == null)
+            if (typeof(TItem).IsValueType || item == null)
                 return;
 
-            if (_itemNotifiesOnPropertyChanging)
-                ((INotifyPropertyChanging)item).PropertyChanging -= ReRaiseItemPropertyChanging;
+            if (item is INotifyPropertyChanging changing)
+                changing.PropertyChanging -= ReRaiseItemPropertyChanging;
 
-            if (_itemNotifiesOnPropertyChanged)
-                ((INotifyPropertyChanged)item).PropertyChanged -= ReRaiseItemPropertyChanged;
+            if (item is INotifyPropertyChanged changed)
+                changed.PropertyChanged -= ReRaiseItemPropertyChanged;
         }
 
+        /// <inheritdoc cref="UntrackChanges(TItem)"/>
+        /// <remarks>
+        /// The items are enumerated only once, so a lazy sequence is not evaluated twice.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected void UntrackChanges(IEnumerable<TItem> items)
         {
-            if (_itemNotifiesOnPropertyChanging)
-                foreach(var item in items)
-                    if (item != null)
-                        ((INotifyPropertyChanging)item).PropertyChanging -= ReRaiseItemPropertyChanging;
+            if (typeof(TItem).IsValueType)
+                return;
 
-            if (_itemNotifiesOnPropertyChanged)
-                foreach (var item in items)
-                    if (item != null)
-                        ((INotifyPropertyChanged)item).PropertyChanged -= ReRaiseItemPropertyChanged;
+            foreach (var item in items)
+                UntrackChanges(item);
         }
 
         //====================================================================================================//
@@ -285,80 +284,120 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         /// Invokes a <see cref="CollectionChanged"/>.
         /// </summary>
         /// <remarks>
-        /// Raises in the try {..} catch {..} statements.
+        /// Every subscriber is called separately in the try {..} catch {..} statement,
+        /// so an exception in one subscriber does not prevent others from being called.
         /// <br/> This method is here for the possibility to re-throw the arguments, please use another methods for the direct invocation, they are optimized.
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected void RaiseCollectionChanged(NotifyCollectionChangedEventArgs arguments)
         {
-            if (CollectionChanged == null)
+            var handlers = CollectionChanged;
+
+            if (handlers == null)
                 return;
+
+            _notificationDepth++;
 
             try
             {
-                CollectionChanged.Invoke(this, arguments);
+                foreach (NotifyCollectionChangedEventHandler handler in handlers.GetInvocationList())
+                {
+                    try
+                    {
+                        handler.Invoke(this, arguments);
+                    }
+                    catch (Exception exception)
+                    {
+                        TraceException(exception);
+                    }
+                }
             }
-            catch (Exception exception)
+            finally
             {
-                Trace.WriteLine(exception.Message);
-                Trace.WriteLine(exception.StackTrace);
+                _notificationDepth--;
             }
         }
 
         /// <summary>
-        /// Has to be invoked on single item adding, possible with index (if it is an inserting).
+        /// Has to be invoked on single item adding, with the index of the item.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseAdding(TItem item, int index = -1)
+        protected void RaiseAdding(TItem item, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            var items = new SingleItemList<TItem>(item);
-
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, (IList)items, index));
+            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, ToSingleItemList(item), index));
         }
 
         /// <summary>
-        /// Using for range adding.
+        /// Has to be invoked on range adding, after all items are added, with the index of the first item.
         /// </summary>
         /// <remarks>
-        /// Currently I don't know a collection that can add a range by specific index, so I do not use it for this case.
+        /// The notification depends on <see cref="SupportOptions.RangeNotificationMode"/>:
+        /// one event, one event per item (in order, the item i at index + i) or a reset.
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseAdding(IEnumerable<TItem> items, int index = -1)
+        protected void RaiseAdding(IEnumerable<TItem> items, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, ToInterfaceList(items), index));
+            var list = ToInterfaceList(items);
+
+            switch (SupportOptions.RangeNotificationMode)
+            {
+                case RangeNotificationMode.Package:
+                    RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, list, index));
+                    break;
+                case RangeNotificationMode.Single:
+                    for (var i = 0; i < list.Count; i++)
+                        RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, list[i], ShiftIndex(index, i)));
+                    break;
+                default:
+                    RaiseReset();
+                    break;
+            }
         }
 
         /// <summary>
-        /// Has to be invoked or set by indexer, better with index.
+        /// Has to be invoked on single item replacing (f.e. by indexer), with the index of the item.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseReplacing(TItem oldItem, TItem newItem, int index = -1)
+        protected void RaiseReplacing(TItem oldItem, TItem newItem, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            var oldItems = new SingleItemList<TItem>(oldItem);
-            var newItems = new SingleItemList<TItem>(newItem);
-
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, (IList)newItems, (IList)oldItems, index));
+            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, ToSingleItemList(newItem), ToSingleItemList(oldItem), index));
         }
 
         /// <summary>
-        /// Has to be invoked or set by indexer, better with index.
+        /// Has to be invoked on range replacing, the counts of the old and new items have to be equal.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseReplacing(IEnumerable<TItem> oldItems, IEnumerable<TItem> newItems, int index = -1)
+        /// <remarks>
+        /// The notification depends on <see cref="SupportOptions.RangeNotificationMode"/>.
+        /// </remarks>
+        protected void RaiseReplacing(IEnumerable<TItem> oldItems, IEnumerable<TItem> newItems, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, ToInterfaceList(oldItems), ToInterfaceList(newItems), index));
+            var oldList = ToInterfaceList(oldItems);
+            var newList = ToInterfaceList(newItems);
+
+            switch (SupportOptions.RangeNotificationMode)
+            {
+                case RangeNotificationMode.Package:
+                    // the constructor takes the new items first
+                    RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, newList, oldList, index));
+                    break;
+                case RangeNotificationMode.Single:
+                    for (var i = 0; i < newList.Count; i++)
+                        RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, newList[i], oldList[i], ShiftIndex(index, i)));
+                    break;
+                default:
+                    RaiseReset();
+                    break;
+            }
         }
 
         /// <summary>
@@ -370,57 +409,91 @@ namespace RedSharp.Mvvm.Collections.Abstracts
             if (CollectionChanged == null)
                 return;
 
-            var items = new SingleItemList<TItem>(item);
-
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, (IList)items, newIndex, oldIndex));
+            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, ToSingleItemList(item), newIndex, oldIndex));
         }
 
         /// <summary>
-        /// Using for mass moving, indexes are necessary.
+        /// Has to be invoked on range moving, indexes are necessary.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <remarks>
+        /// The notification depends on <see cref="SupportOptions.RangeNotificationMode"/>.
+        /// </remarks>
         protected void RaiseMoving(IEnumerable<TItem> items, int oldIndex, int newIndex)
         {
             if (CollectionChanged == null)
                 return;
 
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, ToInterfaceList(items), newIndex, oldIndex));
+            var list = ToInterfaceList(items);
+
+            switch (SupportOptions.RangeNotificationMode)
+            {
+                case RangeNotificationMode.Package:
+                    RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, list, newIndex, oldIndex));
+                    break;
+                case RangeNotificationMode.Single:
+                    // every event is applied to the state after the previous one:
+                    // moving back - the items are taken one by one from the old position to the new one,
+                    // moving forward - the first item of the rest is always at oldIndex and goes to the end of the new block
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        if (newIndex < oldIndex)
+                            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, list[i], newIndex + i, oldIndex + i));
+                        else
+                            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, list[i], newIndex + list.Count - 1, oldIndex));
+                    }
+                    break;
+                default:
+                    RaiseReset();
+                    break;
+            }
         }
 
         /// <summary>
-        /// Has to be invoked on single item removing, possible with index (if it is a removing by index).
+        /// Has to be invoked on single item removing, with the index the item had.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseRemoving(TItem item, int index = -1)
+        protected void RaiseRemoving(TItem item, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            var items = new SingleItemList<TItem>(item);
-
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, (IList)items, index));
+            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, ToSingleItemList(item), index));
         }
 
         /// <summary>
-        /// Using for range removing.
+        /// Has to be invoked on range removing, after all items are removed, with the index of the first item.
         /// </summary>
         /// <remarks>
-        /// Currently I don't know a collection that can remove a range by specific index, so I do not use it for this case.
+        /// The notification depends on <see cref="SupportOptions.RangeNotificationMode"/>,
+        /// in the single mode every item is removed at the same index (the rest of the range shifts down).
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseRemoving(IEnumerable<TItem> items, int index = -1)
+        protected void RaiseRemoving(IEnumerable<TItem> items, int index)
         {
             if (CollectionChanged == null)
                 return;
 
-            RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, ToInterfaceList(items), index));
+            var list = ToInterfaceList(items);
+
+            switch (SupportOptions.RangeNotificationMode)
+            {
+                case RangeNotificationMode.Package:
+                    RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, list, index));
+                    break;
+                case RangeNotificationMode.Single:
+                    for (var i = 0; i < list.Count; i++)
+                        RaiseCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, list[i], index));
+                    break;
+                default:
+                    RaiseReset();
+                    break;
+            }
         }
 
         /// <summary>
         /// Used for as Microsoft documentation says "dramatic changing" of the collection as clearing f.e.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaiseClearing()
+        protected void RaiseReset()
         {
             if (CollectionChanged == null)
                 return;
@@ -434,8 +507,24 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         /// <summary>
         /// Invokes a <see cref="PropertyChanging"/> for the input property name.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaisePropertyChanging([CallerMemberName] string name = null) => PropertyChanging.InvokeSafe(this, name);
+        protected void RaisePropertyChanging([CallerMemberName] string name = null)
+        {
+            var handlers = PropertyChanging;
+
+            if (handlers == null)
+                return;
+
+            _notificationDepth++;
+
+            try
+            {
+                handlers.InvokeSafe(this, name);
+            }
+            finally
+            {
+                _notificationDepth--;
+            }
+        }
 
         /// <summary>
         /// Invokes a <see cref="PropertyChanging"/> for the input arguments.
@@ -444,8 +533,24 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         /// Raises in the try {..} catch {..} statements.
         /// <br/> This method is here for the possibility to re-throw the arguments, please use the another method for the direct invocation, it is optimized.
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaisePropertyChanging(PropertyChangingEventArgs eventArguments) => PropertyChanging.InvokeSafe(this, eventArguments);
+        protected void RaisePropertyChanging(PropertyChangingEventArgs eventArguments)
+        {
+            var handlers = PropertyChanging;
+
+            if (handlers == null)
+                return;
+
+            _notificationDepth++;
+
+            try
+            {
+                handlers.InvokeSafe(this, eventArguments);
+            }
+            finally
+            {
+                _notificationDepth--;
+            }
+        }
 
         /// <summary>
         /// Invokes a <see cref="PropertyChanging"/> for the indexer.
@@ -465,8 +570,24 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         /// <summary>
         /// Invokes a <see cref="PropertyChanged"/> for the input property name.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaisePropertyChanged([CallerMemberName] string name = null) => PropertyChanged.InvokeSafe(this, name);
+        protected void RaisePropertyChanged([CallerMemberName] string name = null)
+        {
+            var handlers = PropertyChanged;
+
+            if (handlers == null)
+                return;
+
+            _notificationDepth++;
+
+            try
+            {
+                handlers.InvokeSafe(this, name);
+            }
+            finally
+            {
+                _notificationDepth--;
+            }
+        }
 
         /// <summary>
         /// Invokes a <see cref="PropertyChanged"/> for the input arguments.
@@ -475,8 +596,24 @@ namespace RedSharp.Mvvm.Collections.Abstracts
         /// Raises in the try {..} catch {..} statements.
         /// <br/> This method is here for the possibility to re-throw the arguments, please use the another method for the direct invocation, it is optimized.
         /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected void RaisePropertyChanged(PropertyChangedEventArgs eventArguments) => PropertyChanged.InvokeSafe(this, eventArguments);
+        protected void RaisePropertyChanged(PropertyChangedEventArgs eventArguments)
+        {
+            var handlers = PropertyChanged;
+
+            if (handlers == null)
+                return;
+
+            _notificationDepth++;
+
+            try
+            {
+                handlers.InvokeSafe(this, eventArguments);
+            }
+            finally
+            {
+                _notificationDepth--;
+            }
+        }
 
         /// <summary>
         /// Invokes a <see cref="PropertyChanged"/> for the indexer.
