@@ -1,29 +1,22 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Components;
-using RedSharp.Mvvm.Utils;
 
-namespace RedSharp.Mvvm.Abstracts
+namespace RedSharp.Mvvm.Components.Abstracts
 {
+    /// <summary>
+    /// <see cref="CompositeObservableObject"/> with <see cref="ChangeTrackingComponent"/>.
+    /// </summary>
+    /// <remarks>
+    /// The tracked properties are registered in the global cache of <see cref="ChangeTrackingComponent"/>,
+    /// the static methods of this class are shortcuts for its registration methods.
+    /// </remarks>
     public abstract class ChangeTrackingObservableObject : CompositeObservableObject, IChangeTracking
     {
-        private static readonly TypeRelatedCache<string> _globalCache;
-
         private ChangeTrackingComponent _trackingComponent;
-
-        static ChangeTrackingObservableObject()
-        {
-            _globalCache = new TypeRelatedCache<string>();
-        }
 
         public ChangeTrackingObservableObject()
         {
-            _trackingComponent = new ChangeTrackingComponent(_globalCache.UnsafeGetParametersForType(GetType()));
+            _trackingComponent = new ChangeTrackingComponent(this);
 
             AttachInternalComponent(_trackingComponent);
         }
@@ -33,21 +26,16 @@ namespace RedSharp.Mvvm.Abstracts
         public void AcceptChanges() => _trackingComponent.AcceptChanges();
 
 
-        protected static void TrackAllProperties<TType>() => TrackAllProperties(typeof(TType));
+        /// <inheritdoc cref="ChangeTrackingComponent.RegisterAllProperties(Type)"/>
+        protected static void TrackAllProperties<TType>() => ChangeTrackingComponent.RegisterAllProperties<TType>();
 
-        protected static void TrackAllProperties(Type type)
-        {
-            ArgumentsGuard.ThrowIfNull(type, nameof(type));
+        /// <inheritdoc cref="ChangeTrackingComponent.RegisterAllProperties(Type)"/>
+        protected static void TrackAllProperties(Type type) => ChangeTrackingComponent.RegisterAllProperties(type);
 
-            var typeInfo = type.GetTypeInfo();
-            var properties = typeInfo.DeclaredProperties.Select(item => item.Name)
-                                                        .ToArray();
+        /// <inheritdoc cref="ChangeTrackingComponent.RegisterProperties(Type, string[])"/>
+        protected static void TrackProperties<TType>(params string[] properties) => ChangeTrackingComponent.RegisterProperties<TType>(properties);
 
-            TrackProperties(type, properties);
-        }
-
-        protected static void TrackProperties<TType>(params string[] properties) => TrackProperties(typeof(TType), properties);
-
-        protected static void TrackProperties(Type type, params string[] properties) => _globalCache.RegisterParameters(type, properties);
+        /// <inheritdoc cref="ChangeTrackingComponent.RegisterProperties(Type, string[])"/>
+        protected static void TrackProperties(Type type, params string[] properties) => ChangeTrackingComponent.RegisterProperties(type, properties);
     }
 }

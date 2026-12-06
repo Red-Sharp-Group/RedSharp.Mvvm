@@ -1,28 +1,22 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Reflection;
-using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Components;
-using RedSharp.Mvvm.Utils;
 
-namespace RedSharp.Mvvm.Abstracts
+namespace RedSharp.Mvvm.Components.Abstracts
 {
+    /// <summary>
+    /// <see cref="CompositeObservableObject"/> with <see cref="EditableObjectComponent"/>.
+    /// </summary>
+    /// <remarks>
+    /// The backed up properties are registered in the global cache of <see cref="EditableObjectComponent"/>,
+    /// the static methods of this class are shortcuts for its registration methods.
+    /// </remarks>
     public abstract class EditableObservableObject : CompositeObservableObject, IEditableObject
     {
-        private static readonly TypeRelatedCache<PropertyInfo> _globalCache;
-
         private EditableObjectComponent _editableObjectComponent;
-        
-        static EditableObservableObject()
-        {
-            _globalCache = new TypeRelatedCache<PropertyInfo>();
-        }
 
         public EditableObservableObject()
         {
-            _editableObjectComponent = new EditableObjectComponent(this, _globalCache.UnsafeGetParametersForType(GetType()));
+            _editableObjectComponent = new EditableObjectComponent(this);
 
             AttachInternalComponent(_editableObjectComponent);
         }
@@ -36,40 +30,16 @@ namespace RedSharp.Mvvm.Abstracts
         public void EndEdit() => _editableObjectComponent.EndEdit();
 
 
-        protected static void BackupAllProperties<TType>() => BackupAllProperties(typeof(TType));
+        /// <inheritdoc cref="EditableObjectComponent.RegisterAllProperties(Type)"/>
+        protected static void BackupAllProperties<TType>() => EditableObjectComponent.RegisterAllProperties<TType>();
 
-        protected static void BackupAllProperties(Type type)
-        {
-            ArgumentsGuard.ThrowIfNull(type, nameof(type));
+        /// <inheritdoc cref="EditableObjectComponent.RegisterAllProperties(Type)"/>
+        protected static void BackupAllProperties(Type type) => EditableObjectComponent.RegisterAllProperties(type);
 
-            var typeInfo = type.GetTypeInfo();
-            var properties = typeInfo.DeclaredProperties.Where(item => item.CanWrite && item.CanRead)
-                                                        .ToArray();
+        /// <inheritdoc cref="EditableObjectComponent.RegisterProperties(Type, string[])"/>
+        protected static void BackupProperties<TType>(params string[] properties) => EditableObjectComponent.RegisterProperties<TType>(properties);
 
-            _globalCache.RegisterParameters(type, properties);
-        }
-
-        protected static void BackupProperties<TType>(params string[] properties) => BackupProperties(typeof(TType), properties);
-
-        protected static void BackupProperties(Type type, params string[] properties)
-        {
-            var buffer = new List<PropertyInfo>();
-
-            foreach (var name in properties)
-            {
-                var info = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase);
-
-                if (info == null)
-                    continue;
-
-                if (!info.CanWrite || !info.CanRead)
-                    continue;
-
-                buffer.Add(info);
-            }
-
-            if (buffer.Count > 0)
-                _globalCache.RegisterParameters(type, buffer.ToArray());
-        }
+        /// <inheritdoc cref="EditableObjectComponent.RegisterProperties(Type, string[])"/>
+        protected static void BackupProperties(Type type, params string[] properties) => EditableObjectComponent.RegisterProperties(type, properties);
     }
 }

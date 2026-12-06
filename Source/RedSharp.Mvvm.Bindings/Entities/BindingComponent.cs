@@ -2,7 +2,7 @@
 using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Bindings.Abstracts;
 using RedSharp.Mvvm.Bindings.Interfaces;
-using RedSharp.Mvvm.Interfaces;
+using RedSharp.Mvvm.Components.Interfaces;
 
 namespace RedSharp.Mvvm.Bindings.Entities
 {

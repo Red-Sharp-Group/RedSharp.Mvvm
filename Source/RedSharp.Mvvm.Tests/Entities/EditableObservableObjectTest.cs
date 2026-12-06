@@ -1,4 +1,4 @@
-﻿using RedSharp.Mvvm.Abstracts;
+﻿using RedSharp.Mvvm.Components.Abstracts;
 
 namespace RedSharp.Mvvm.Tests.Entities
 {

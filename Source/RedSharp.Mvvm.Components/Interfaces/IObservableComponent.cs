@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel;
 
-namespace RedSharp.Mvvm.Interfaces
+namespace RedSharp.Mvvm.Components.Interfaces
 {
     public interface IObservableComponent : INotifyPropertyChanging, INotifyPropertyChanged
     {

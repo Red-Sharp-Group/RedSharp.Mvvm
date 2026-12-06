@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using RedSharp.Mvvm.Abstracts;
+using RedSharp.Mvvm.Components.Abstracts;
 
 namespace RedSharp.Mvvm.Tests.Entities
 {

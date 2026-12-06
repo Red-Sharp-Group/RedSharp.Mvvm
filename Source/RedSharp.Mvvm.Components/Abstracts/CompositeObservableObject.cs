@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Interfaces;
+using RedSharp.Mvvm.Abstracts;
+using RedSharp.Mvvm.Components.Interfaces;
 
-namespace RedSharp.Mvvm.Abstracts
+namespace RedSharp.Mvvm.Components.Abstracts
 {
     public abstract class CompositeObservableObject : ObservableObject
     {
@@ -31,6 +32,9 @@ namespace RedSharp.Mvvm.Abstracts
 
         protected void AttachInternalComponent(IObservableComponent component)
         {
+            // checked before the component is stored, a null entry would break every following notification
+            ArgumentsGuard.ThrowIfNull(component, nameof(component));
+
             if (_components == null)
             {
                 _components = new IObservableComponent[1] { component };
