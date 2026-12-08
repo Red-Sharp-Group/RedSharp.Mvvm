@@ -159,10 +159,14 @@ namespace RedSharp.Mvvm.Components.Helpers
         /// static properties, indexers, write-only properties and properties of structures are not.
         /// </remarks>
         /// <param name="propertyInfo">The property, <see cref="MemberInfo.DeclaringType"/> becomes the type of the object.</param>
+        /// <param name="isReadOnly">
+        /// Creates the accessor without the setter even if the property has one,
+        /// then <see cref="IPropertyAccessor.IsReadOnly"/> is true and the writing throws <see cref="NotSupportedException"/>.
+        /// </param>
         /// <returns>The accessor, its generic arguments are the declaring type and the type of the property.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="propertyInfo"/> is null.</exception>
         /// <exception cref="ArgumentException">The property is not supported.</exception>
-        public static IPropertyAccessor CreateForPropertyInfo(PropertyInfo propertyInfo)
+        public static IPropertyAccessor CreateForPropertyInfo(PropertyInfo propertyInfo, bool isReadOnly = false)
         {
             ArgumentsGuard.ThrowIfNull(propertyInfo, nameof(propertyInfo));
 
@@ -180,7 +184,7 @@ namespace RedSharp.Mvvm.Components.Helpers
             var getter = getMethod.CreateDelegate(getterDelegateType);
             var setter = default(Delegate);
 
-            if (setMethod != null)
+            if (setMethod != null && !isReadOnly)
             {
                 var setterDelegateType = typeof(Action<,>).MakeGenericType(objectType, valueType);
 

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using RedSharp.General.Abstracts;
 using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Bindings.Interfaces;
 
@@ -9,7 +10,7 @@ namespace RedSharp.Mvvm.Bindings.Abstracts
     /// <summary>
     /// Basic implementation of the <see cref="IBindingChain{TValue}"/>
     /// </summary>
-    public abstract class BindingChainBase<TValue> : IBindingChain<TValue>
+    public abstract class BindingChainBase<TValue> : DisposableBaseSlim, IBindingChain<TValue>
     {
         /// <inheritdoc/>
         public event EventHandler ValueChanged;
@@ -27,6 +28,7 @@ namespace RedSharp.Mvvm.Bindings.Abstracts
             get => Value;
             set
             {
+                ThrowIfDisposed();
                 ThrowIfReadOnly();
 
                 Value = (TValue)value;

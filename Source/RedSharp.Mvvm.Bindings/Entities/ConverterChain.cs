@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Bindings.Abstracts;
 using RedSharp.Mvvm.Bindings.Interfaces;
 
@@ -18,6 +19,8 @@ namespace RedSharp.Mvvm.Bindings.Entities
 
         public ConverterChain(Func<TInput, TOutput> converter)
         {
+            ArgumentsGuard.ThrowIfNull(converter, nameof(converter));
+
             _converter = converter;
         }
 
@@ -32,12 +35,18 @@ namespace RedSharp.Mvvm.Bindings.Entities
         public override TOutput Value
         {
             get => _value;
-            set => ThrowIfReadOnly();
+            set
+            {
+                ThrowIfDisposed();
+                ThrowIfReadOnly();
+            }
         }
 
         /// <inheritdoc/>
         public override bool TryUpdateTarget(IBindingChain previousChain)
         {
+            ThrowIfDisposed();
+
             var newValue = default(TOutput);
 
             if (previousChain == null)
@@ -60,6 +69,11 @@ namespace RedSharp.Mvvm.Bindings.Entities
             _value = newValue;
 
             return true;
+        }
+
+        protected override void InternalDispose(bool manual)
+        {
+            _value = default;
         }
     }
 }

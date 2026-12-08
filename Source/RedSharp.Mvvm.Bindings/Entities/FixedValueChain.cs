@@ -22,25 +22,41 @@ namespace RedSharp.Mvvm.Bindings.Entities
         public override TValue Value
         {
             get => _value;
-            set => ThrowIfReadOnly();
+            set 
+            {
+                ThrowIfDisposed();
+                ThrowIfReadOnly();
+            }
         }
 
         /// <summary>
         /// Does not work, returns false every time
         /// </summary>
-        public override bool TryUpdateTarget(IBindingChain previousChain) => false;
+        public override bool TryUpdateTarget(IBindingChain previousChain)
+        {
+            ThrowIfDisposed();
+
+            return false;
+        }
 
         /// <summary>
         /// The only way to set value in this chain
         /// </summary>
         public void ForceUpdateTarget(TValue value)
         {
+            ThrowIfDisposed();
+
             if (EqualityComparer<TValue>.Default.Equals(_value, value))
                 return;
 
             _value = value;
 
             RaiseValueChanged();
+        }
+
+        protected override void InternalDispose(bool manual)
+        {
+            _value = default(TValue);
         }
     }
 }

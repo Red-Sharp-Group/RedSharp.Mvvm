@@ -1,6 +1,4 @@
-﻿using RedSharp.Mvvm.Components.Interfaces;
-
-namespace RedSharp.Mvvm.Components.Interfaces
+﻿namespace RedSharp.Mvvm.Components.Interfaces
 {
     /// <summary>
     /// Reads and writes a property of objects without reflection on every access.
@@ -38,16 +36,16 @@ namespace RedSharp.Mvvm.Components.Interfaces
         /// <exception cref="System.NullReferenceException"><paramref name="value"/> is null and the property is of a value type.</exception>
         void Set(object obj, object value);
     }
-}
 
-namespace RedSharp.Mvvm.Interfaces
-{
     /// <summary>
     /// Typed <see cref="IPropertyAccessor"/>, the access does not box values.
     /// </summary>
-    /// <typeparam name="TObject">The type that declares the property.</typeparam>
+    /// <typeparam name="TObject">
+    /// The type that declares the property. Contravariant: an accessor of a base class
+    /// can be used as an accessor of its derived class.
+    /// </typeparam>
     /// <typeparam name="TValue">The type of the property.</typeparam>
-    public interface IPropertyAccessor<TObject, TValue> : IPropertyAccessor
+    public interface IPropertyAccessor<in TObject, TValue> : IPropertyAccessor
     {
         /// <summary>
         /// Reads the property of the object.

@@ -14,7 +14,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Update="Properties\Resource.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resource.resx</DependentUpon>
+    </Compile>
     <None Include="PackageIcon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Properties\Resource.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resource.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
@@ -24,8 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="RedSharp.General" Version="0.2.0" />
-    <PackageReference Include="RedSharp.General.Collections" Version="0.2.0" />
+    <PackageReference Include="RedSharp.General" Version="0.2.1" />
   </ItemGroup>
 
 </Project>

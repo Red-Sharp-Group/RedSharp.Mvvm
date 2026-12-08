@@ -1,7 +1,6 @@
 ﻿using System;
 using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Components.Interfaces;
-using RedSharp.Mvvm.Interfaces;
 
 namespace RedSharp.Mvvm.Components.Utils
 {

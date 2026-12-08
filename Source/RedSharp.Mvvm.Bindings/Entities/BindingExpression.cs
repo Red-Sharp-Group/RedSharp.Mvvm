@@ -1,10 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel;
-using RedSharp.General.Helpers;
-using RedSharp.Mvvm.Abstracts;
 using RedSharp.Mvvm.Bindings.Abstracts;
 using RedSharp.Mvvm.Bindings.Interfaces;
-using RedSharp.Mvvm.Interfaces;
 
 namespace RedSharp.Mvvm.Bindings.Entities
 {

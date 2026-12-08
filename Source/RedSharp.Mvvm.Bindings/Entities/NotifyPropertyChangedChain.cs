@@ -1,8 +1,9 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
+using RedSharp.General.Helpers;
 using RedSharp.Mvvm.Bindings.Abstracts;
 using RedSharp.Mvvm.Bindings.Interfaces;
+using RedSharp.Mvvm.Components.Interfaces;
 
 namespace RedSharp.Mvvm.Bindings.Entities
 {
@@ -12,20 +13,17 @@ namespace RedSharp.Mvvm.Bindings.Entities
     public class NotifyPropertyChangedChain<TTarget, TValue> : BindingChainBase<TValue> where TTarget : INotifyPropertyChanged
     {
         private TTarget _target;
-        private string _name;
+        private IPropertyAccessor<TTarget, TValue> _accessor;
 
-        private Func<TTarget, TValue> _getter;
-        private Action<TTarget, TValue> _setter;
-
-        public NotifyPropertyChangedChain(string name, Func<TTarget, TValue> getter, Action<TTarget, TValue> setter = null)
+        public NotifyPropertyChangedChain(IPropertyAccessor<TTarget, TValue> accessor)
         {
-            _name = name;
-            _getter = getter;
-            _setter = setter;
+            ArgumentsGuard.ThrowIfNull(accessor, nameof(accessor));
+
+            _accessor = accessor;
         }
 
         /// <inheritdoc/>
-        public override bool IsReadOnly => _setter == null;
+        public override bool IsReadOnly => _accessor.IsReadOnly;
 
         /// <inheritdoc/>
         public override TValue Value
@@ -33,22 +31,25 @@ namespace RedSharp.Mvvm.Bindings.Entities
             get
             {
                 if (_target != null)
-                    return _getter.Invoke(_target);
+                    return _accessor.Get(_target);
 
                 return default;
             }
             set
             {
+                ThrowIfDisposed();
                 ThrowIfReadOnly();
 
                 if (_target != null)
-                    _setter(_target, value);
+                    _accessor.Set(_target, value);
             }
         }
 
         /// <inheritdoc/>
         public override bool TryUpdateTarget(IBindingChain previousChain)
         {
+            ThrowIfDisposed();
+
             var previousTarget = _target;
 
             if (_target != null)
@@ -62,13 +63,23 @@ namespace RedSharp.Mvvm.Bindings.Entities
             if (_target != null)
                 _target.PropertyChanged += OnTargetPropertyChanged;
 
-            return !EqualityComparer<TTarget>.Default.Equals(_target, previousTarget);
+            // by reference: the target with overridden Equals can be "equal" to the previous one, but has another values
+            return !ReferenceEquals(_target, previousTarget);
         }
 
         private void OnTargetPropertyChanged(object sender, PropertyChangedEventArgs arguments)
         {
-            if (arguments.PropertyName == _name)
+            // null or empty name means "all properties changed", see PropertyChangedEventArgs.PropertyName
+            if (string.IsNullOrEmpty(arguments.PropertyName) || arguments.PropertyName == _accessor.Name)
                 RaiseValueChanged();
+        }
+
+        protected override void InternalDispose(bool manual)
+        {
+            if (_target != null)
+                _target.PropertyChanged -= OnTargetPropertyChanged;
+
+            _target = default;
         }
     }
 }

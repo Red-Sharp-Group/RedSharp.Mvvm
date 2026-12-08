@@ -1,11 +1,12 @@
 ﻿using System;
+using RedSharp.General.Interfaces;
 
 namespace RedSharp.Mvvm.Bindings.Interfaces
 {
     /// <summary>
     /// The smallest operatable unit of binding
     /// </summary>
-    public interface IBindingChain
+    public interface IBindingChain : IDisposable, IIndicateObjectDisposed
     {
         /// <summary>
         /// Should be invoked when target of the chain changes its value
