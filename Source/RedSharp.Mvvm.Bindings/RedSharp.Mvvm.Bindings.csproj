@@ -9,8 +9,10 @@
   <PropertyGroup>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Title>$(AssemblyTitle)</Title>
-    <Description>The package contains classes, helpers and interfaces to form bindings like WPF does.</Description>
+    <Description>Code-first data bindings between INotifyPropertyChanged objects: property paths, value converters and two-way updates, built with a fluent API. Bindings can be used as standalone observable expressions or as components of a view-model. No UI framework required.</Description>
+    <PackageTags>mvvm;binding;data-binding;bindings;property-path;converter;two-way-binding;inotifypropertychanged;observable;viewmodel;fluent</PackageTags>
     <PackageIcon>PackageIcon.png</PackageIcon>
+    <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +22,7 @@
       <DependentUpon>Resource.resx</DependentUpon>
     </Compile>
     <None Include="PackageIcon.png" Pack="true" PackagePath="\" />
+    <None Include="PackageReadme.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>
